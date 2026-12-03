@@ -287,7 +287,7 @@ body{background:radial-gradient(ellipse at 82% 2%,#1268bd30,transparent 34%),rad
 <script type="application/json" id="check-data">{"total_base":496,"valid_cards":345,"draft_cards":151,"version_rows":665,"unique_version_ids":665,"duplicate_version_ids":{},"blank_availability":0,"orphan_variants":0,"variants_for_draft_cards":151,"visual_values":0,"nonstandard_availability":{},"base_duplicate_cardids":{},"invalid_status":0,"pool_versions":514}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="window.__supabaseCdnFailed=true"></script><script>
 const SUPABASE_URL='https://hfhfgixnjaotwzzmlsoy.supabase.co',SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmaGZnaXhuamFvdHd6em1sc295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjI4NTksImV4cCI6MjExMTg5ODg1OX0.te2e9-U28XPN2p6NLXWXjDTZoKV6qh5f58d1FO9D9ug';
-let supabaseClient=null,AUTH_SESSION=null,AUTH_USER=null,IS_ADMIN=false,STATE_READY=false,saveTimer=null,authBusy=false,PASSWORD_RECOVERY=false;
+let supabaseClient=null,AUTH_SESSION=null,AUTH_USER=null,IS_ADMIN=false,STATE_READY=false,saveTimer=null,authBusy=false,PASSWORD_RECOVERY=false,activationPromise=null,activationUid=null;
 const authErrorFr={"Invalid login credentials":"E-mail ou mot de passe incorrect.","Email not confirmed":"Confirme ton adresse e-mail avant de te connecter.","User already registered":"Cette adresse e-mail possède déjà un compte.","Password should be at least 6 characters":"Le mot de passe doit contenir au moins 6 caractères.","Unable to validate email address: invalid format":"Adresse e-mail invalide.","For security purposes, you can only request this after":"Attends un instant avant de réessayer.","Signup requires a password":"Saisis un mot de passe.","Email rate limit exceeded":"Trop de tentatives. Réessaie plus tard."};
 function translatedAuthError(err){let raw=err?.message||'Une erreur inattendue est survenue.';for(const [en,fr] of Object.entries(authErrorFr))if(raw.includes(en))return fr;if(/fetch|network|failed to fetch/i.test(raw))return 'Connexion impossible. Vérifie ton réseau puis réessaie.';return 'Impossible de terminer cette action. Vérifie tes informations puis réessaie.'}
 function authMessage(text,ok=false){const n=document.getElementById('authMessage');if(n){n.textContent=text||'';n.classList.toggle('ok',!!ok)}}
@@ -304,6 +304,34 @@ const LEGACY_MIGRATION_KEY='ravemaster_legacy_progress_migrated_v1',LEGACY_PLAYE
 function scopedStorageKey(uid=AUTH_USER?.id){return `${STORAGE_KEY}_user_${uid||'signed_out'}`}
 function createBlankState(pseudo='Raver'){let now=Date.now();return {notes:INITIAL_NOTES,lastNoteAt:now,vinyls:0,owned:{},edits:{},quizDefaultsVersion:QUIZ_DEFAULTS_VERSION,createdAt:now,profile:{name:pseudo||'Raver',avatar:'✦',color:'#b58cff',language:'Français'},stats:{boosters:0,quizCorrect:0,sold:0,rareEver:false,legendEver:false},quests:{},market:{purchases:[],listings:[]}}}
 function normalizeState(s,pseudo='Raver'){let now=Date.now();if(!s||!s.owned||typeof s.notes!=='number')return createBlankState(pseudo);let edits=s.edits||{};if((s.quizDefaultsVersion||0)<QUIZ_DEFAULTS_VERSION)edits=Object.fromEntries(Object.entries(edits).filter(([id,e])=>e&&e.userEdited===true));return {...s,notes:Number.isFinite(s.notes)?Math.max(0,s.notes):INITIAL_NOTES,lastNoteAt:Number.isFinite(s.lastNoteAt)?s.lastNoteAt:now,vinyls:Number(s.vinyls)||0,owned:s.owned,quests:s.quests||{},edits,market:s.market||{purchases:[],listings:[]},quizDefaultsVersion:QUIZ_DEFAULTS_VERSION,createdAt:s.createdAt||now,profile:s.profile||{name:pseudo||'Raver',avatar:'✦',color:'#b58cff',language:'Français'},stats:s.stats||{boosters:0,quizCorrect:0,sold:0,rareEver:false,legendEver:false}}}
+function loadState(){try{const raw=localStorage.getItem(scopedStorageKey());if(raw)return normalizeState(JSON.parse(raw))}catch{}return createBlankState()}
+function cacheState(uid,state){try{localStorage.setItem(scopedStorageKey(uid),JSON.stringify(state))}catch{}}
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{flushSave()},1000)}
+async function flushSave(){clearTimeout(saveTimer);if(!STATE_READY||!AUTH_USER||!supabaseClient)return;const uid=AUTH_USER.id,snapshot=JSON.parse(JSON.stringify(STATE));cacheState(uid,snapshot);setSyncLabel('Synchronisation…');try{const {error}=await supabaseClient.from('player_state').upsert({user_id:uid,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;if(AUTH_USER?.id===uid)setSyncLabel('Synchronisé')}catch(err){if(AUTH_USER?.id===uid){setSyncLabel('Hors ligne · cache local');authMessage('La sauvegarde cloud a échoué. Ta progression reste en cache sur cet appareil.')}}}
+async function activateAccount(session){
+  const user=session?.user;if(!user?.id)return;
+  const uid=user.id;
+  if(AUTH_USER?.id===uid&&STATE_READY){AUTH_SESSION=session;setAuthGate(false);return}
+  if(activationPromise&&activationUid===uid)return activationPromise;
+  if(AUTH_USER&&AUTH_USER.id!==uid&&STATE_READY)await flushSave();
+  STATE_READY=false;AUTH_SESSION=session;AUTH_USER=user;IS_ADMIN=false;clearTimeout(saveTimer);setSyncLabel('Chargement…');
+  activationUid=uid;
+  activationPromise=(async()=>{
+    try{
+      const profileResult=await supabaseClient.from('profiles').select('pseudo,is_admin').eq('id',uid).maybeSingle();
+      if(profileResult.error)throw profileResult.error;
+      const profile=profileResult.data||{};IS_ADMIN=profile.is_admin===true;
+      const result=await supabaseClient.from('player_state').select('state').eq('user_id',uid).maybeSingle();
+      if(result.error)throw result.error;
+      if(result.data?.state){STATE=normalizeState(result.data.state,profile.pseudo||user.user_metadata?.pseudo||'Raver')}
+      else{STATE=createBlankState(profile.pseudo||user.user_metadata?.pseudo||'Raver');const {error}=await supabaseClient.from('player_state').upsert({user_id:uid,state:STATE,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error}
+      if(AUTH_USER?.id!==uid)return;
+      STATE_READY=true;cacheState(uid,STATE);const emailNode=document.getElementById('profileEmail');if(emailNode)emailNode.textContent=user.email||'Compte sécurisé';
+      renderEconomy();renderCollection();renderHomeProgress();renderShop();renderQuests();renderMarket();renderAccount();setAuthGate(false);setSyncLabel('Synchronisé');
+    }catch(err){if(AUTH_USER?.id===uid){IS_ADMIN=false;document.getElementById('adminPanel')?.classList.add('auth-hidden');let cached=null;try{cached=localStorage.getItem(scopedStorageKey(uid))}catch{}if(cached){try{STATE=normalizeState(JSON.parse(cached),user.user_metadata?.pseudo||'Raver');STATE_READY=true;renderEconomy();renderCollection();renderHomeProgress();renderShop();renderQuests();renderMarket();renderAccount();setAuthGate(false);setSyncLabel('Hors ligne · cache local');authMessage('Le cloud est indisponible : progression locale chargée. Les droits admin restent désactivés.',true);return}catch{}}STATE_READY=false;setSyncLabel('Erreur de synchronisation');throw err}}
+  })();
+  try{return await activationPromise}finally{if(activationUid===uid){activationPromise=null;activationUid=null}}
+}
 let STATE=loadState(),deck=[],current=null,score=0,played=0,activePack=[],revealed=0,activePackType='Classique',packOldCounts=[],editCard=null;
 STATE.stats=STATE.stats||{boosters:0,quizCorrect:0,sold:0,rareEver:false,legendEver:false};STATE.market=STATE.market||{purchases:[],listings:[]};STATE.edits=STATE.edits||{};STATE.profile=STATE.profile||{name:'Raver',avatar:'✦',color:'#b58cff',language:'Français'};STATE.createdAt=STATE.createdAt||Date.now();STATE.quizDefaultsVersion=QUIZ_DEFAULTS_VERSION;
 function saveState(){if(STATE_READY&&AUTH_USER){try{localStorage.setItem(scopedStorageKey(AUTH_USER.id),JSON.stringify(STATE))}catch{}scheduleSave()}renderEconomy();renderCollection();renderHomeProgress();renderShop();renderQuests();renderMarket();if($('#accountView'))renderAccount();}
@@ -378,4 +406,5 @@ $$('#resetProgress').forEach(b=>b.onclick=()=>{if(confirm('Réinitialiser tes no
 
 renderCollection();renderHomeProgress();renderEconomy();renderShop();renderQuests();renderMarket();renderAccount();nextQuestion();setInterval(()=>{let gained=regenNotes();renderEconomy();if(gained)saveState()},1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave()});window.addEventListener('pagehide',()=>{flushSave()});
 </script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body></html>
