@@ -320,7 +320,7 @@ body{background:radial-gradient(ellipse at 82% 2%,#1268bd30,transparent 34%),rad
 .auth-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 80% 15%,#0f697044,transparent 38%),radial-gradient(ellipse at 0 100%,#17649a30,transparent 42%),#070b14;overflow:auto}.auth-card{width:min(100%,460px);padding:clamp(24px,6vw,38px);border:1px solid #64f4de42;border-radius:26px;background:linear-gradient(145deg,#121c2bee,#0b1220f5);box-shadow:0 25px 90px #000a,0 0 55px #23d8db12;animation:rise .45s ease}.auth-mark{font:clamp(35px,10vw,50px)/.9 var(--display);letter-spacing:1px;color:#f4f7ff}.auth-mark span{color:var(--cyan);text-shadow:0 0 24px #64f4de55}.auth-lede{color:#aebdca;margin:15px 0 24px}.auth-card h1{font:28px/1.05 var(--display);margin:26px 0 17px;letter-spacing:.5px}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:13px;background:#050a12;margin-bottom:18px}.auth-tabs button{border:0;border-radius:9px;padding:10px;background:transparent;color:#92a1b1;font-weight:800}.auth-tabs button.active{background:#16323a;color:var(--cyan);box-shadow:inset 0 0 0 1px #64f4de35}.auth-card .field{margin:12px 0}.auth-card .field input{width:100%;background:#080f1b;border:1px solid #ffffff20;border-radius:12px;padding:13px;color:#f5f8ff;outline:none}.auth-card .field input:focus{border-color:#64f4de;box-shadow:0 0 0 3px #64f4de18}.auth-submit{width:100%;margin-top:10px;min-height:48px}.auth-link{border:0;background:none;color:#64f4de;text-decoration:underline;text-underline-offset:3px;padding:12px 0 0;font-size:13px}.auth-message{min-height:24px;margin:12px 0 0;color:#ff9bab;font-size:13px}.auth-message.ok{color:#64f4de}.auth-foot{font-size:11px;color:#79899b;border-top:1px solid #ffffff14;margin-top:16px;padding-top:13px}.sync-chip{display:inline-flex;gap:7px;align-items:center;border:1px solid #64f4de38;color:#8cecdf;padding:5px 9px;border-radius:99px;font-size:11px}.sync-dot{width:7px;height:7px;background:#64f4de;border-radius:50%;box-shadow:0 0 10px #64f4de}.admin-panel{border:1px solid #64f4de45!important;background:linear-gradient(110deg,#10232a,#121722)!important}.admin-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.admin-tools input{width:90px;background:#080f1b;border:1px solid #ffffff25;border-radius:9px;padding:9px;color:#fff}.admin-note{font-size:12px;color:#9db0bd;margin:8px 0}.signout-btn{margin-top:8px}.auth-hidden{display:none!important}@media(max-width:390px){.sync-chip{padding:5px 6px;font-size:0}.sync-dot{width:8px;height:8px}}@media(min-width:700px){.auth-card{padding:40px}}
 </style><style>
 
-/* RaveMaster · iridescence WebGL atmosphere + restrained glass surfaces */
+/* RaveMaster · éclairage Lightning en canvas 2D + surfaces vitrées */
 html{background:#050a18}
 body{position:relative;isolation:isolate;background:transparent!important}
 #lightningCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block;opacity:1}
@@ -625,7 +625,7 @@ renderCollection();renderHomeProgress();renderEconomy();renderShop();renderQuest
   if(!ctx)return;
   const settings={color:'#4d6bff',bolts:4,spread:1.05,branches:.5,xOffset:0,angle:0,size:2.05,thickness:1,glow:.8,intensity:1,speed:.15,flicker:.6,mouseInteraction:false,mouseStrength:1,clickStrike:true,intro:false,fade:0,opacity:1,lightMode:false};
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let width=0,height=0,dpr=1,active=[],lastStrike=performance.now(),nextStrike=1800+Math.random()*2200,lastFrame=0,raf=0;
+  let width=0,height=0,dpr=1,active=[],lastStrike=performance.now(),nextStrike=900+Math.random()*950,lastFrame=0,raf=0;
   canvas.style.opacity=String(settings.opacity);
   const rand=(a,b)=>a+Math.random()*(b-a);
   function resize(){
@@ -656,40 +656,54 @@ renderCollection();renderHomeProgress();renderEconomy();renderShop();renderQuest
       const lean=Math.tan(settings.angle)*Math.max(0,endY-startY);
       const main=pathFrom(x,startY,endY,lean,Math.max(12,Math.round(20*settings.size)));
       collection.push({pts:main,branch:false,alpha:rand(.68,1)});
-      const branchCount=Math.round(2+settings.branches*6);
+      const branchCount=Math.round(2+settings.branches*8);
       for(let b=0;b<branchCount;b++){
         if(Math.random()>settings.branches)continue;
         const index=3+Math.floor(Math.random()*(main.length-6)),origin=main[index];
-        const direction=Math.random()<.5?-1:1,steps=Math.max(4,Math.round(rand(5,10)*settings.size*.65));
-        const branch=pathFrom(origin[0],origin[1],Math.min(height,origin[1]+rand(height*.1,height*.32)),direction*rand(width*.045,width*.14)*settings.size,steps);
-        collection.push({pts:branch,branch:true,alpha:rand(.28,.62)});
+        const direction=Math.random()<.5?-1:1,steps=Math.max(5,Math.round(rand(6,11)*settings.size*.68));
+        const branch=pathFrom(origin[0],origin[1],Math.min(height,origin[1]+rand(height*.11,height*.34)),direction*rand(width*.045,width*.14)*settings.size,steps);
+        collection.push({pts:branch,branch:true,alpha:rand(.34,.7)});
+        // Finesse du réseau : une petite bifurcation secondaire sur certaines branches.
+        if(branch.length>7&&Math.random()<.38){
+          const forkIndex=4+Math.floor(Math.random()*(branch.length-5)),fork=branch[forkIndex];
+          const forkPath=pathFrom(fork[0],fork[1],Math.min(height,fork[1]+rand(height*.06,height*.16)),direction*-rand(width*.025,width*.07)*settings.size,Math.max(4,Math.round(steps*.55)));
+          collection.push({pts:forkPath,branch:true,alpha:rand(.2,.42)});
+        }
       }
     }
-    active.push({started:performance.now(),duration:rand(260,470)/Math.max(.2,settings.speed/.15),paths:collection});
+    active.push({started:performance.now(),duration:rand(760,1180)/Math.max(.2,settings.speed/.15),paths:collection});
   }
   function drawPath(item,flash){
     const pts=item.pts;if(pts.length<2)return;
     ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
     for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
-    const core=item.branch?1:1.35;
-    ctx.globalAlpha=flash*item.alpha*settings.intensity;
+    const core=item.branch?1.05:1.5;
+    const baseAlpha=Math.min(1,flash*item.alpha*settings.intensity*1.28);
     ctx.lineJoin='round';ctx.lineCap='round';
-    ctx.shadowColor=settings.color;ctx.shadowBlur=(item.branch?9:18)*settings.glow;
+    // Halo large et doux, puis lueur resserrée et enfin le cœur net de l’éclair.
+    ctx.globalAlpha=baseAlpha*(item.branch?.24:.32);
+    ctx.shadowColor=settings.color;ctx.shadowBlur=(item.branch?22:42)*settings.glow;
+    ctx.strokeStyle=settings.color;ctx.lineWidth=(item.branch?3.2:5.4)*settings.thickness;ctx.stroke();
+    ctx.globalAlpha=baseAlpha*(item.branch?.48:.64);
+    ctx.shadowBlur=(item.branch?12:24)*settings.glow;
+    ctx.lineWidth=(item.branch?1.9:2.8)*settings.thickness;ctx.stroke();
+    ctx.globalAlpha=baseAlpha;
+    ctx.shadowBlur=(item.branch?7:14)*settings.glow;
     ctx.strokeStyle=settings.color;ctx.lineWidth=core*settings.thickness;ctx.stroke();
     if(!item.branch){
-      ctx.shadowBlur=0;ctx.globalAlpha*=.82;ctx.strokeStyle='#c8d2ff';ctx.lineWidth=.55*settings.thickness;ctx.stroke();
+      ctx.shadowBlur=0;ctx.globalAlpha=Math.min(1,baseAlpha*.94);ctx.strokeStyle='#d8e0ff';ctx.lineWidth=.62*settings.thickness;ctx.stroke();
     }
   }
   function frame(now){
     if(now-lastFrame<33){raf=requestAnimationFrame(frame);return;}lastFrame=now;
     ctx.clearRect(0,0,width,height);
     if(document.visibilityState!=='hidden'){
-      if(!reduced.matches&&now-lastStrike>nextStrike){startStrike(null);lastStrike=now;nextStrike=1800+Math.random()*2800;}
+      if(!reduced.matches&&now-lastStrike>nextStrike){startStrike(null);lastStrike=now;nextStrike=850+Math.random()*1150;}
       active=active.filter(s=>now-s.started<s.duration);
       for(const strike of active){
         const age=(now-strike.started)/strike.duration;
-        const pulse=(Math.sin(age*Math.PI*7)+1)*.5;
-        const flicker=1-settings.flicker*.55+settings.flicker*.45*pulse;
+        const pulse=(Math.sin(age*Math.PI*13)+1)*.5;
+        const flicker=1-settings.flicker*.72+settings.flicker*.72*pulse;
         const envelope=Math.min(1,age*12,(1-age)*7);
         const flash=Math.max(0,envelope*flicker);
         strike.paths.forEach(path=>drawPath(path,flash));
