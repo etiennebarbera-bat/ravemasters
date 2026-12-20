@@ -1,0 +1,26 @@
+{
+  "name": "rave-master",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rave Master, jeu de cartes à collectionner : version web et applis Android / iOS (Capacitor)",
+  "scripts": {
+    "app:web": "node tools/preparer_app.mjs",
+    "app:sync": "npm run app:web && cap sync",
+    "app:android": "npm run app:sync && cap open android",
+    "app:ios": "npm run app:sync && cap open ios",
+    "app:icones": "capacitor-assets generate --assetPath resources --iconBackgroundColor '#000000' --iconBackgroundColorDark '#000000' --splashBackgroundColor '#000000' --splashBackgroundColorDark '#000000'"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@supabase/supabase-js": "2.120.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

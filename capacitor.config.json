@@ -1,0 +1,12 @@
+{
+  "appId": "fr.ravemaster.app",
+  "appName": "Rave Master",
+  "webDir": "www",
+  "backgroundColor": "#090b13",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}
