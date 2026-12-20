@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rave Master</string>
+    <string name="title_activity_main">Rave Master</string>
+    <string name="package_name">fr.ravemaster.app</string>
+    <string name="custom_url_scheme">fr.ravemaster.app</string>
+</resources>
